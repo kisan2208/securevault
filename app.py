@@ -212,42 +212,71 @@ def upload_file(current_user):
         original_filename = file.filename
         filename = secure_filename(file.filename)
         
+        # Check database connection and user existence
+        try:
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            cursor.execute("SELECT id FROM users WHERE id = %s", (current_user['id'],))
+            user_exists = cursor.fetchone()
+            if not user_exists:
+                conn.close()
+                return jsonify({'error': 'User session expired or vault no longer exists in database. Please log in or create a new vault.'}), 401
+        except Exception as db_err:
+            print("[DB Connection Error]:", db_err)
+            return jsonify({'error': f'Database connection error: {str(db_err)}'}), 500
+
         # Make filename unique to avoid collisions
         unique_filename = f"{current_user['id']}_{os.urandom(8).hex()}_{filename}"
         
-        s3_client.upload_fileobj(
-            file.stream,
-            os.environ.get('B2_BUCKET_NAME'),
-            unique_filename,
-            ExtraArgs={'ContentType': file.content_type or 'application/octet-stream'}
-        )
+        try:
+            s3_client.upload_fileobj(
+                file.stream,
+                os.environ.get('B2_BUCKET_NAME'),
+                unique_filename,
+                ExtraArgs={'ContentType': file.content_type or 'application/octet-stream'}
+            )
+        except Exception as s3_err:
+            conn.close()
+            print("[Storage Upload Error]:", s3_err)
+            return jsonify({'error': f'Storage upload error: {str(s3_err)}'}), 500
         
         file_extension = original_filename.rsplit('.', 1)[1].lower() if '.' in original_filename else 'unknown'
         
-        conn = get_db_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            "INSERT INTO files (user_id, filename, original_filename, file_type) VALUES (%s, %s, %s, %s)",
-            (current_user['id'], unique_filename, original_filename, file_extension)
-        )
-        conn.commit()
-        conn.close()
-        
-        return jsonify({'message': 'File successfully uploaded'}), 201
+        try:
+            cursor.execute(
+                "INSERT INTO files (user_id, filename, original_filename, file_type) VALUES (%s, %s, %s, %s)",
+                (current_user['id'], unique_filename, original_filename, file_extension)
+            )
+            conn.commit()
+            conn.close()
+            return jsonify({'message': 'File successfully uploaded'}), 201
+        except Exception as insert_err:
+            conn.close()
+            print("[DB Insert Error]:", insert_err)
+            return jsonify({'error': f'Database record error: {str(insert_err)}'}), 500
         
     return jsonify({'error': 'File type not allowed'}), 400
 
 @app.route('/api/files', methods=['GET'])
 @token_required
 def get_files(current_user):
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute(
-        "SELECT id, original_filename, file_type, comment, uploaded_at FROM files WHERE user_id = %s ORDER BY uploaded_at DESC", 
-        (current_user['id'],)
-    )
-    files = cursor.fetchall()
-    conn.close()
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT id FROM users WHERE id = %s", (current_user['id'],))
+        if not cursor.fetchone():
+            conn.close()
+            return jsonify({'error': 'User session expired or vault no longer exists.'}), 401
+
+        cursor.execute(
+            "SELECT id, original_filename, file_type, comment, uploaded_at FROM files WHERE user_id = %s ORDER BY uploaded_at DESC", 
+            (current_user['id'],)
+        )
+        files = cursor.fetchall()
+        conn.close()
+    except Exception as e:
+        print("[Get Files Error]:", e)
+        return jsonify({'error': 'Database error fetching files'}), 500
     
     # Convert datetime objects to ISO strings for JSON serialization
     file_list = []
@@ -479,4 +508,5 @@ def update_promotion(current_user):
     return jsonify({'message': 'Promotion updated successfully'}), 200
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)

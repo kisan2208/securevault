@@ -57,17 +57,30 @@ async function uploadFile(file) {
             body: formData
         });
 
-        const data = await res.json();
+        let data;
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+            data = await res.json();
+        } else {
+            const text = await res.text();
+            data = { error: `Server error (${res.status}): ${text.substring(0, 100)}` };
+        }
 
         if (res.ok) {
             uploadStatus.innerHTML = `<span class="success-message">Successfully uploaded ${file.name}!</span>`;
             loadFiles(); // refresh list
             setTimeout(() => { uploadStatus.innerHTML = ''; }, 3000);
+        } else if (res.status === 401) {
+            uploadStatus.innerHTML = `<span class="error-message">Session expired. Re-authenticating...</span>`;
+            setTimeout(() => {
+                localStorage.clear();
+                window.location.href = '/';
+            }, 1500);
         } else {
-            uploadStatus.innerHTML = `<span class="error-message">Error: ${data.error}</span>`;
+            uploadStatus.innerHTML = `<span class="error-message">Error: ${data.error || 'Upload failed'}</span>`;
         }
     } catch (e) {
-        uploadStatus.innerHTML = `<span class="error-message">Server error uploading file.</span>`;
+        uploadStatus.innerHTML = `<span class="error-message">Connection error uploading file.</span>`;
     }
 }
 
