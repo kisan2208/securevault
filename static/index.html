@@ -10,24 +10,28 @@
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/css/style.css">
+    <noscript><style>.reveal { opacity: 1 !important; transform: none !important; }</style></noscript>
 </head>
 
 <body>
+    <div id="scrollProgress" aria-hidden="true"></div>
 
     <div class="container">
         <!-- Home Header -->
         <header class="home-header animate-fade">
+            <div class="hero-lock" aria-hidden="true"><i class="fas fa-lock"></i></div>
             <h1>SecureVault</h1>
             <p style="color: var(--text-muted); margin-top: 0.5rem;">Share files fast, or keep them safe in a password-protected vault.</p>
             <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.5rem;">Quick Send: fast share, 5 minutes, one download. &nbsp;•&nbsp; Vault: password-protected, 48 hours.</p>
+            <p class="scroll-hint">↓ Scroll karo — neeche vault hai ↓</p>
         </header>
 
         <!-- Quick Share Section (Send-Anywhere style) -->
         <div class="quick-share-wrapper split-layout" style="margin-top: 1rem;">
             <!-- Send File (Generate Pin) -->
-            <div id="quickSendForm" class="auth-card glass animate-fade" style="box-shadow: 0 0 20px rgba(139, 92, 246, 0.2); border-color: rgba(139, 92, 246, 0.4);">
+            <div id="quickSendForm" class="auth-card glass animate-fade reveal" style="box-shadow: 0 0 20px rgba(139, 92, 246, 0.2); border-color: rgba(139, 92, 246, 0.4);">
                 <h2><i class="fas fa-paper-plane" style="margin-right: 10px; color: var(--primary);"></i>Quick Send</h2>
-                <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Instantly share a file. No account needed.<br><span class="limit-note">Max 500MB. Single-use download. Expires in 5 minutes.</span></p>
+                <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Instantly share a file. No account needed.<br><span class="limit-note">Max <span class="count" data-target="500">500</span>MB. Single-use download. Expires in 5 minutes.</span></p>
                 <form id="formQuickSend" novalidate>
                     <div class="form-group">
                         <div class="mini-upload-zone" id="quickSendDropZone" onclick="document.getElementById('quickSendFile').click()">
@@ -48,7 +52,7 @@
             </div>
 
             <!-- Receive File (Use Pin) -->
-            <div id="quickReceiveForm" class="auth-card glass animate-fade delay-1">
+            <div id="quickReceiveForm" class="auth-card glass animate-fade delay-1 reveal">
                 <h2><i class="fas fa-download" style="margin-right: 10px; color: var(--secondary);"></i>Quick Receive</h2>
                 <p style="color: var(--text-muted); margin-bottom: 2rem;">Enter a 6-digit key to securely download a file.</p>
                 <form id="formQuickReceive" style="display: flex; flex-direction: column; height: calc(100% - 6rem);">
@@ -70,7 +74,7 @@
         <div class="auth-wrapper split-layout" style="margin-top: 0;">
 
             <!-- Create Vault & Upload Form -->
-            <div id="createVaultForm" class="auth-card glass animate-fade">
+            <div id="createVaultForm" class="auth-card glass animate-fade reveal">
                 <h2>Create Vault & Upload</h2>
                 <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Pick a unique name, set a password, and add
                     your files. That's it.</p>
@@ -101,7 +105,7 @@
 
                     <!-- Mini Drag/Drop for initial files -->
                     <div class="form-group">
-                        <label>Files to Vault (Optional) <span class="limit-note">Max 100MB, expires in 48h</span></label>
+                        <label>Files to Vault (Optional) <span class="limit-note">Max <span class="count" data-target="100">100</span>MB, expires in 48h</span></label>
                         <div class="mini-upload-zone" id="miniDropZone"
                             onclick="document.getElementById('regFiles').click()">
                             <div style="font-size: 2rem; margin-bottom: 0.5rem;">☁️</div>
@@ -118,7 +122,7 @@
             </div>
 
             <!-- Access Vault Form -->
-            <div id="accessVaultForm" class="auth-card glass animate-fade delay-1">
+            <div id="accessVaultForm" class="auth-card glass animate-fade delay-1 reveal">
                 <h2>Access Vault</h2>
                 <p style="color: var(--text-muted); margin-bottom: 2rem;">Already have a vault? Enter your details to
                     view/download files.</p>
@@ -141,6 +145,16 @@
             </div>
 
         </div>
+
+        <!-- How it works — scroll-animated strip -->
+        <section class="how-strip reveal" aria-label="How SecureVault works">
+            <h2>3 simple steps</h2>
+            <div class="how-steps">
+                <div class="how-step"><b>Step 1</b><span>Choose a file from your phone or laptop.</span></div>
+                <div class="how-step"><b>Step 2</b><span>Set a password — or get a 6-digit key for Quick Send.</span></div>
+                <div class="how-step"><b>Step 3</b><span>Share the key. The other person downloads the file. Done.</span></div>
+            </div>
+        </section>
     </div>
 
     <!-- Footer -->

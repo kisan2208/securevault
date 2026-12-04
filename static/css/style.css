@@ -581,3 +581,68 @@ a:hover {
 .delay-2 {
     animation-delay: 0.2s;
 }
+/* --- Scroll-animated premium touches (live site) --- */
+#scrollProgress {
+    position: fixed; top: 0; left: 0; height: 4px; width: 0%;
+    background: linear-gradient(90deg, var(--primary), var(--secondary), #22d3ee);
+    z-index: 100; pointer-events: none;
+}
+
+.hero-lock {
+    font-size: 2.5rem; color: var(--primary);
+    margin-bottom: 0.75rem;
+    animation: heroFloat 3s ease-in-out infinite;
+    filter: drop-shadow(0 0 18px rgba(139, 92, 246, 0.55));
+}
+
+@keyframes heroFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+.scroll-hint {
+    color: var(--text-muted); font-size: 0.85rem; margin-top: 1rem;
+    animation: hintBounce 2s infinite;
+}
+
+@keyframes hintBounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(6px); }
+}
+
+/* Reveal on scroll — JS adds .visible; cards already have fade-in too */
+.reveal {
+    opacity: 0; transform: translateY(32px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+}
+
+.reveal.visible {
+    opacity: 1; transform: translateY(0);
+}
+
+.count { font-weight: 700; color: var(--text-color); }
+
+.how-strip {
+    text-align: center; padding: 2.5rem 0 1rem;
+}
+
+.how-strip h2 {
+    font-size: 1.6rem; margin-bottom: 1.5rem;
+}
+
+.how-steps {
+    display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center;
+}
+
+.how-step {
+    background: var(--card-bg); border: 1px solid var(--border-color);
+    border-radius: 16px; padding: 1.25rem 1.5rem; width: 260px; text-align: left;
+}
+
+.how-step b { display: block; color: var(--primary); margin-bottom: 0.5rem; font-size: 0.9rem; }
+.how-step span { color: var(--text-color); line-height: 1.55; font-size: 0.95rem; }
+
+@media (prefers-reduced-motion: reduce) {
+    .hero-lock, .scroll-hint, .reveal, .animate-fade { animation: none !important; transition: none !important; }
+    .reveal { opacity: 1; transform: none; }
+}

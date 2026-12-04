@@ -399,3 +399,56 @@ if (formQuickReceive) {
         }
     });
 }
+
+// --- Scroll animation: progress bar, reveal on scroll, count-up numbers ---
+(function () {
+    var bar = document.getElementById('scrollProgress');
+    if (bar) {
+        window.addEventListener('scroll', function () {
+            var h = document.documentElement;
+            var max = h.scrollHeight - h.clientHeight;
+            bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+        }, { passive: true });
+    }
+
+    function countUp(el) {
+        if (el.dataset.done) return;
+        el.dataset.done = '1';
+        var target = parseInt(el.dataset.target, 10) || 0;
+        var start = null;
+        function tick(now) {
+            if (!start) start = now;
+            var p = Math.min((now - start) / 1000, 1);
+            el.textContent = Math.round(target * p);
+            if (p < 1) requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+    }
+
+    var reveals = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window)) {
+        reveals.forEach(function (el) { el.classList.add('visible'); });
+        document.querySelectorAll('.count').forEach(countUp);
+        return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+            if (!e.isIntersecting) return;
+            e.target.classList.add('visible');
+            e.target.querySelectorAll('.count').forEach(countUp);
+            io.unobserve(e.target);
+        });
+    }, { threshold: 0.15 });
+    reveals.forEach(function (el) { io.observe(el); });
+    // Counters outside .reveal (e.g. in the header area) still animate when seen
+    document.querySelectorAll('.count').forEach(function (el) {
+        if (!el.closest('.reveal')) {
+            var io2 = new IntersectionObserver(function (entries) {
+                entries.forEach(function (e) {
+                    if (e.isIntersecting) { countUp(el); io2.disconnect(); }
+                });
+            }, { threshold: 0.5 });
+            io2.observe(el);
+        }
+    });
+})();
