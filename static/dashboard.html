@@ -51,12 +51,16 @@
     </div>
 
     <div id="viewModal" class="modal hidden">
-        <div class="modal-content glass animate-fade" style="max-width: 90%; width: 800px; height: 80vh; display: flex; flex-direction: column;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-                <h3 id="viewFileName" style="margin: 0;">View File</h3>
+        <div class="modal-content glass animate-fade" style="max-width: 95%; width: 900px; height: 88vh; display: flex; flex-direction: column;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; gap: 0.5rem;">
+                <h3 id="viewFileName" style="margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">View File</h3>
                 <span class="close-btn" onclick="closeViewModal()">&times;</span>
             </div>
-            <div id="viewContent" style="flex-grow: 1; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; background: rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center;">
+            <div id="viewToolbar" class="view-toolbar hidden" style="margin-bottom: 0.75rem;">
+                <a id="viewOpenBtn" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer" style="width: auto; padding: 0.5rem 1rem; font-size: 0.9rem;">Open in new tab</a>
+                <button id="viewDownloadBtn" class="btn btn-primary" type="button" style="width: auto; padding: 0.5rem 1rem; font-size: 0.9rem;">Download</button>
+            </div>
+            <div id="viewContent" class="view-content" style="flex-grow: 1; border: 1px solid var(--border-color); border-radius: 8px; overflow: auto; background: rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center;">
                 <!-- Content injected here -->
             </div>
         </div>
@@ -76,6 +80,7 @@
         </div>
     </footer>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script src="/js/app.js"></script>
     <script src="/js/dashboard.js"></script>
 </body>

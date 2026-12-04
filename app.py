@@ -12,8 +12,17 @@ from botocore.config import Config
 import threading
 import time
 import psycopg2
+import mimetypes
 
 load_dotenv()
+
+def _upload_content_type(file):
+    # Android browsers often send application/octet-stream for PDFs/images.
+    # Guessing from the filename keeps the stored file previewable.
+    ct = (file.content_type or '').strip()
+    if ct and ct != 'application/octet-stream':
+        return ct
+    return mimetypes.guess_type(file.filename or '')[0] or 'application/octet-stream'
 
 app = Flask(__name__, static_folder='static', static_url_path='')
 CORS(app)
@@ -139,7 +148,7 @@ def create_vault():
                         file.stream,
                         os.environ.get('B2_BUCKET_NAME'),
                         unique_filename,
-                        ExtraArgs={'ContentType': file.content_type or 'application/octet-stream'}
+                        ExtraArgs={'ContentType': _upload_content_type(file)}
                     )
                     
                     file_extension = original_filename.rsplit('.', 1)[1].lower() if '.' in original_filename else 'unknown'
@@ -233,7 +242,7 @@ def upload_file(current_user):
                 file.stream,
                 os.environ.get('B2_BUCKET_NAME'),
                 unique_filename,
-                ExtraArgs={'ContentType': file.content_type or 'application/octet-stream'}
+                ExtraArgs={'ContentType': _upload_content_type(file)}
             )
         except Exception as s3_err:
             conn.close()
@@ -399,7 +408,7 @@ def quick_share_send():
             file.stream,
             os.environ.get('B2_BUCKET_NAME'),
             unique_filename,
-            ExtraArgs={'ContentType': file.content_type or 'application/octet-stream'}
+            ExtraArgs={'ContentType': _upload_content_type(file)}
         )
         
         file_extension = original_filename.rsplit('.', 1)[1].lower() if '.' in original_filename else 'unknown'

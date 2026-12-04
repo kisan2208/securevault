@@ -271,47 +271,160 @@ async function saveComment() {
     }
 }
 
+let _viewToken = 0;
+
 async function openViewModal(id, filename, fileType) {
+    const myToken = ++_viewToken;
     document.getElementById('viewFileName').textContent = filename;
     document.getElementById('viewModal').classList.remove('hidden');
     const contentDiv = document.getElementById('viewContent');
-    contentDiv.innerHTML = '<p>Loading...</p>';
-    
+    const toolbar = document.getElementById('viewToolbar');
+    const openBtn = document.getElementById('viewOpenBtn');
+    const downloadBtn = document.getElementById('viewDownloadBtn');
+    contentDiv.className = 'view-content';
+    contentDiv.style.cssText = 'flex-grow: 1; border: 1px solid var(--border-color); border-radius: 8px; overflow: auto; background: rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center;';
+    contentDiv.innerHTML = '<p>Loading preview...</p>';
+    if (toolbar) toolbar.classList.add('hidden');
+
     try {
         const res = await fetch(`/api/files/view/${id}`, {
             headers: {
                 'Authorization': `Bearer ${token}`
             }
         });
-        
+
         if (!res.ok) throw new Error("Failed to fetch file");
-        
+
         const data = await res.json();
         const url = data.url;
-        
+        if (myToken !== _viewToken) return; // modal was closed/reopened
+
+        // Toolbar: Open in new tab + Download always available as a fallback
+        if (toolbar) {
+            toolbar.classList.remove('hidden');
+            if (openBtn) openBtn.href = url;
+            if (downloadBtn) {
+                downloadBtn.onclick = () => downloadFile(id, filename);
+            }
+        }
+
+        const type = (fileType || '').toLowerCase();
         const modalContent = document.querySelector('#viewModal .modal-content');
-        
-        if (['jpg', 'jpeg', 'png', 'gif'].includes(fileType.toLowerCase())) {
+
+        if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(type)) {
             modalContent.classList.remove('large');
-            contentDiv.innerHTML = `<img src="${url}" style="max-width: 100%; max-height: 100%; object-fit: contain;">`;
-        } else if (fileType.toLowerCase() === 'pdf') {
+            contentDiv.innerHTML = `<img src="${url}" alt="${filename}" style="max-width: 100%; max-height: 100%; object-fit: contain;">`;
+        } else if (type === 'pdf') {
             modalContent.classList.add('large');
-            contentDiv.innerHTML = `<iframe src="${url}" style="width: 100%; height: 100%; border: none;"></iframe>`;
-        } else if (fileType.toLowerCase() === 'txt') {
-             modalContent.classList.add('large');
-             contentDiv.innerHTML = `<iframe src="${url}" style="width: 100%; height: 100%; border: none; background: white;"></iframe>`;
+            await renderPdfPreview(url, contentDiv, myToken);
+        } else if (type === 'txt') {
+            modalContent.classList.add('large');
+            try {
+                const textRes = await fetch(url);
+                const text = await textRes.text();
+                if (myToken !== _viewToken) return;
+                contentDiv.style.display = 'block';
+                const pre = document.createElement('pre');
+                pre.className = 'view-text';
+                pre.textContent = text || '(Empty text file)';
+                contentDiv.innerHTML = '';
+                contentDiv.appendChild(pre);
+            } catch (e) {
+                contentDiv.innerHTML = `<iframe src="${url}" title="${filename}" style="width: 100%; height: 100%; border: none; background: white;"></iframe>`;
+            }
         } else {
-             modalContent.classList.remove('large');
-             contentDiv.innerHTML = '<p>Cannot preview this file type.</p>';
+            modalContent.classList.remove('large');
+            contentDiv.innerHTML = '<p>Cannot preview this file type. Use Open in new tab or Download above.</p>';
         }
     } catch (e) {
-        contentDiv.innerHTML = '<span class="error-message">Could not load preview.</span>';
+        if (myToken !== _viewToken) return;
+        contentDiv.innerHTML = '<span class="error-message">Could not load preview. Try Open in new tab or Download.</span>';
+        if (toolbar) toolbar.classList.remove('hidden');
+    }
+}
+
+// Render a PDF inside the floating window with PDF.js.
+// Android Chrome does NOT render a PDF inside an <iframe> — it shows a
+// grey box with an "Open" button instead. Drawing each page to a canvas
+// works on phones and on desktop, with no native PDF viewer needed.
+async function renderPdfPreview(url, contentDiv, myToken) {
+    const pdfjs = window.pdfjsLib;
+    if (!pdfjs) {
+        // PDF.js failed to load (offline / CDN blocked): fall back to an
+        // embedded object, which still offers Open in new tab / Download.
+        contentDiv.innerHTML = `<object data="${url}" type="application/pdf" style="width: 100%; height: 100%; min-height: 60vh;"><p style="padding: 1rem;">Preview is not available in this browser. Use Open in new tab or Download above.</p></object>`;
+        return;
+    }
+    try {
+        if (pdfjs.GlobalWorkerOptions) {
+            pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+        const bytes = await (await fetch(url)).arrayBuffer();
+        if (myToken !== _viewToken) return;
+        const pdf = await pdfjs.getDocument({ data: bytes }).promise;
+        if (myToken !== _viewToken) return;
+
+        contentDiv.innerHTML = '';
+        contentDiv.classList.add('pdf-viewer');
+        contentDiv.style.display = 'block';
+
+        const total = pdf.numPages;
+        const firstBatch = Math.min(total, 10);
+
+        async function renderPage(num) {
+            const page = await pdf.getPage(num);
+            const viewport = page.getViewport({ scale: 1.5 });
+            const canvas = document.createElement('canvas');
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            const ctx = canvas.getContext('2d');
+            await page.render({ canvasContext: ctx, viewport }).promise;
+            if (myToken !== _viewToken) return;
+            const wrap = document.createElement('div');
+            wrap.className = 'pdf-page';
+            wrap.appendChild(canvas);
+            const label = document.createElement('div');
+            label.className = 'pdf-page-num';
+            label.textContent = 'Page ' + num + ' of ' + total;
+            wrap.appendChild(label);
+            contentDiv.appendChild(wrap);
+        }
+
+        for (let n = 1; n <= firstBatch; n++) {
+            await renderPage(n);
+            if (myToken !== _viewToken) return;
+        }
+
+        if (total > firstBatch) {
+            const moreBtn = document.createElement('button');
+            moreBtn.className = 'btn btn-primary';
+            moreBtn.style.cssText = 'width: auto; margin: 0.5rem auto 1rem; display: block; padding: 0.75rem 1.5rem;';
+            moreBtn.textContent = 'Load remaining ' + (total - firstBatch) + ' pages';
+            moreBtn.onclick = async () => {
+                moreBtn.disabled = true;
+                moreBtn.textContent = 'Loading...';
+                for (let n = firstBatch + 1; n <= total; n++) {
+                    await renderPage(n);
+                    if (myToken !== _viewToken) return;
+                }
+                moreBtn.remove();
+            };
+            contentDiv.appendChild(moreBtn);
+        }
+    } catch (e) {
+        if (myToken !== _viewToken) return;
+        // If PDF.js fails on this file, do not leave a blank grey box:
+        // show an embedded object + the toolbar Open/Download buttons.
+        contentDiv.innerHTML = `<object data="${url}" type="application/pdf" style="width: 100%; height: 100%; min-height: 60vh;"><p style="padding: 1rem;">Preview could not be rendered. Use Open in new tab or Download above.</p></object>`;
     }
 }
 
 function closeViewModal() {
+    _viewToken++; // stop any in-flight PDF rendering
     document.getElementById('viewModal').classList.add('hidden');
     // Remove large class when closing so it resets
     document.querySelector('#viewModal .modal-content').classList.remove('large');
+    const toolbar = document.getElementById('viewToolbar');
+    if (toolbar) toolbar.classList.add('hidden');
     document.getElementById('viewContent').innerHTML = '';
 }
