@@ -50,6 +50,46 @@ function checkAuth() {
     }
 }
 
+// Show/hide password buttons
+document.querySelectorAll('.toggle-password').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.target);
+        if (!input) return;
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.textContent = show ? 'Hide' : 'Show';
+    });
+});
+
+// Simple password strength hint on Create Vault
+const regPasswordInput = document.getElementById('regPassword');
+const regStrength = document.getElementById('regPasswordStrength');
+if (regPasswordInput && regStrength) {
+    regPasswordInput.addEventListener('input', () => {
+        const v = regPasswordInput.value;
+        if (!v) { regStrength.textContent = ''; return; }
+        if (v.length < 6) regStrength.textContent = 'Password strength: Weak — use at least 6 characters.';
+        else if (v.length < 10) regStrength.textContent = 'Password strength: Medium.';
+        else regStrength.textContent = 'Password strength: Strong.';
+    });
+}
+
+// Clear a stale error as soon as the user starts typing again
+['loginUsername', 'loginPassword'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', () => {
+        const e = document.getElementById('loginError');
+        if (e) e.textContent = '';
+    });
+});
+['regUsername', 'regPassword', 'regPasswordConfirm'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', () => {
+        const e = document.getElementById('regError');
+        if (e) e.textContent = '';
+    });
+});
+
 // Access Vault
 if (formAccessVault) {
     formAccessVault.addEventListener('submit', async (e) => {
@@ -93,12 +133,22 @@ if (formCreateVault) {
         e.preventDefault();
         const username = document.getElementById('regUsername').value;
         const password = document.getElementById('regPassword').value;
+        const confirmEl = document.getElementById('regPasswordConfirm');
+        const confirmPassword = confirmEl ? confirmEl.value : password;
         const btnCreate = document.getElementById('btnCreate');
         const errDiv = document.getElementById('regError');
         const successDiv = document.getElementById('regSuccess');
         
         errDiv.textContent = '';
         successDiv.textContent = '';
+        if (password !== confirmPassword) {
+            errDiv.textContent = 'Passwords do not match. Please type the same password again.';
+            return;
+        }
+        if (password.length < 4) {
+            errDiv.textContent = 'Please use a password of at least 4 characters.';
+            return;
+        }
         btnCreate.disabled = true;
         btnCreate.textContent = 'Creating Vault & Uploading...';
 
@@ -214,10 +264,15 @@ if (quickSendDropZone && quickSendFile) {
     quickSendFile.addEventListener('change', updateQuickSendText);
     
     function updateQuickSendText() {
+        const btnSend = document.getElementById('btnQuickSend');
+        const errDiv = document.getElementById('quickSendError');
+        if (errDiv) errDiv.textContent = '';
         if (quickSendFile.files.length > 0) {
             quickSendText.innerHTML = `<span style="color: var(--primary); font-weight: bold;">${quickSendFile.files[0].name}</span> selected`;
+            if (btnSend) { btnSend.disabled = false; btnSend.textContent = 'Get 6-Digit Key'; }
         } else {
             quickSendText.textContent = 'Click or Drop file here';
+            if (btnSend) { btnSend.disabled = true; btnSend.textContent = 'Choose a file first'; }
         }
     }
 }
@@ -235,7 +290,7 @@ if (formQuickSend) {
         resultArea.classList.add('hidden');
         
         if (!quickSendFile.files || quickSendFile.files.length === 0) {
-            errDiv.textContent = 'Please select a file to send.';
+            errDiv.textContent = 'Please choose a file first.';
             return;
         }
 
@@ -267,8 +322,8 @@ if (formQuickSend) {
                 formQuickSend.reset();
                 if(quickSendText) quickSendText.textContent = 'Click or Drop file here';
                 
-                btnSend.disabled = false;
-                btnSend.textContent = 'Send Another File';
+                btnSend.disabled = true;
+                btnSend.textContent = 'Choose a file first';
             } else {
                 errDiv.textContent = data.error || 'Upload failed';
                 btnSend.disabled = false;
